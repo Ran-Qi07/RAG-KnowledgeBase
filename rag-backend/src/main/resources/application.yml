@@ -1,0 +1,92 @@
+# =====================================================================
+# RAG 主后端配置
+# 说明：
+#  1. 密码等敏感项支持用环境变量覆盖，本地默认值仅用于开发。
+#  2. MySQL / Redis 地址按本机服务填写。
+# =====================================================================
+server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        name: JSESSIONID
+        http-only: true        # Cookie 不允许 JS 读取，防 XSS 窃取会话
+        same-site: lax         # 防 CSRF 的第一道防线
+        # secure: true         # 生产环境开启（需要 HTTPS）
+
+spring:
+  application:
+    name: rag-backend
+
+  datasource:
+    # createDatabaseIfNotExist：本地开发时自动创建 rag_db 库
+    url: jdbc:mysql://127.0.0.1:3306/rag_db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true
+    username: ${MYSQL_USER:root}
+    password: "${MYSQL_PASSWORD:Rq20070409!}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      timeout: 5s
+
+  session:
+    store-type: redis          # 登录态存 Redis，Java 重启不丢、多实例共享
+    timeout: 2h                # 空闲 2 小时过期（不影响 MySQL 中的历史消息）
+    redis:
+      repository-type: indexed # 支持按用户名索引会话（用于"修改密码后踢掉其他登录"）
+      namespace: rag:session
+
+  servlet:
+    multipart:
+      max-file-size: 100MB     # 单文件上限
+      max-request-size: 200MB  # 批量上传上限
+
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+
+# ---------------------- 本系统自定义配置 ----------------------
+rag:
+  # Python LangChain RAG 服务地址（仅内网/本机）
+  ai-service-url: http://127.0.0.1:8000
+  # Java 与 Python 之间的服务间认证令牌，两边必须一致，生产环境务必修改
+  internal-token: ${RAG_INTERNAL_TOKEN:local-dev-token}
+  # 调用 Python 接口的超时（毫秒）
+  ai-connect-timeout-ms: 10000
+  ai-read-timeout-ms: 300000
+
+  # 原始文件存储：local=本地磁盘（默认，无需额外服务）；minio 预留扩展
+  storage:
+    type: local
+    local-dir: ./data/files
+
+  # Redis Streams 队列名称（与 Python 端保持一致）
+  stream:
+    ingestion-requests: rag:ingestion:requests
+    ingestion-events: rag:ingestion:events
+    consumer-group: rag-backend
+
+  # 检索默认参数（知识库未单独配置时使用）
+  retrieval:
+    vector-top-k: 20
+    bm25-top-k: 20
+    rrf-candidates: 30
+    rerank-top-n: 8
+    history-rounds: 6          # 多轮对话携带的最近轮数
+
+logging:
+  level:
+    com.rag: info

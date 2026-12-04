@@ -1,0 +1,24 @@
+# 依赖与构建产物
+rag-web/node_modules/
+rag-web/dist/
+rag-backend/target/
+rag-ai/.venv/
+rag-ai/**/__pycache__/
+**/__pycache__/
+*.pyc
+
+# 本地数据与运行文件
+rag-backend/data/
+rag-backend/logs/
+rag-backend/*.log
+*.log
+
+# 密钥与本地配置（禁止提交）
+rag-ai/.env
+rag-backend/src/main/resources/application-local.yml
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
